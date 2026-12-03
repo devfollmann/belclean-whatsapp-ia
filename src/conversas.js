@@ -39,6 +39,14 @@ export function obterHistorico(jid) {
   return [...obterConversa(jid).historico];
 }
 
+export function listarPausados() {
+  const pausados = [];
+  for (const [jid, dados] of conversas.entries()) {
+    if (dados.atendimentoHumano) pausados.push(jid);
+  }
+  return pausados;
+}
+
 // Limpar conversas antigas a cada 1 hora
 setInterval(() => {
   const agora = Date.now();

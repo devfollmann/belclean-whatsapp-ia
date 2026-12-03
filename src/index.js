@@ -19,6 +19,7 @@ import {
   resetarAtendimentoHumano,
   estaEmAtendimentoHumano,
   obterHistorico,
+  listarPausados,
 } from './conversas.js';
 
 const logger = pino({ level: 'silent' });
@@ -190,7 +191,23 @@ async function conectar() {
 
       // Comandos do dono (mensagens enviadas pelo próprio número)
       if (msg.key.fromMe) {
+        // Só processar se for realmente uma mensagem de texto enviada pelo dono
+        const tipoValido = msg.message?.conversation !== undefined || msg.message?.extendedTextMessage !== undefined;
+        if (!tipoValido) continue; // ignorar recibos de leitura, sincronizações, etc.
+
         const textoCmd = msg.message?.conversation || msg.message?.extendedTextMessage?.text || '';
+
+        // Comando /pausados
+        if (textoCmd.trim().toLowerCase() === '/pausados') {
+          const lista = listarPausados();
+          if (lista.length === 0) {
+            await sock.sendMessage(jid, { text: '✅ Nenhum cliente com IA pausada.' });
+          } else {
+            const resumo = lista.map(j => j.replace('@s.whatsapp.net','').replace('@lid','')).join('\n');
+            await sock.sendMessage(jid, { text: `⏸ *IA pausada para:*\n\n${resumo}\n\nUse /retomar NUMERO para reativar.` });
+          }
+          continue;
+        }
 
         // Comando /agendamentos
         if (textoCmd.trim().toLowerCase() === '/agendamentos') {
