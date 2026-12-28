@@ -21,6 +21,7 @@ import {
   obterHistorico,
   listarPausados,
 } from './conversas.js';
+import { usarAuthSupabase } from './authSupabase.js';
 
 const logger = pino({ level: 'silent' });
 
@@ -135,8 +136,26 @@ function ehDono(jid) {
   return jid.replace('@s.whatsapp.net', '') === NUMERO_DONO;
 }
 
+const { SUPABASE_URL, SUPABASE_SECRET_KEY } = process.env;
+
+async function carregarSessao() {
+  if (SUPABASE_URL && SUPABASE_SECRET_KEY) {
+    console.log('🗄️  Sessão do WhatsApp salva no Supabase');
+    return usarAuthSupabase(SUPABASE_URL, SUPABASE_SECRET_KEY);
+  }
+  console.log('⚠️  Supabase não configurado: sessão em pasta local (se perde a cada deploy)');
+  return useMultiFileAuthState('./auth_baileys');
+}
+
+function iniciar() {
+  conectar().catch((err) => {
+    console.error('Erro ao conectar, nova tentativa em 10s:', err.message);
+    setTimeout(iniciar, 10000);
+  });
+}
+
 async function conectar() {
-  const { state, saveCreds } = await useMultiFileAuthState('./auth_baileys');
+  const { state, saveCreds, limpar } = await carregarSessao();
   const { version } = await fetchLatestBaileysVersion();
 
   const sock = makeWASocket({
@@ -149,9 +168,10 @@ async function conectar() {
     printQRInTerminal: false,
   });
 
-  sock.ev.on('creds.update', saveCreds);
+  sock.ev.on('creds.update', () =>
+    saveCreds().catch((err) => console.error('Erro ao salvar sessão:', err.message)));
 
-  sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+  sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
     if (qr) {
       qrAtual = qr;
       console.log('\n📱 Acesse /qr no seu navegador para escanear o QR Code\n');
@@ -164,9 +184,11 @@ async function conectar() {
       const reconectar = statusCode !== DisconnectReason.loggedOut;
       console.log(`⚠️  Conexão encerrada. Reconectar: ${reconectar}`);
       if (reconectar) {
-        setTimeout(conectar, 3000);
+        setTimeout(iniciar, 3000);
       } else {
-        console.log('❌ Deslogado. Delete a pasta auth_baileys e reinicie para escanear novamente.');
+        console.log('❌ Deslogado. Reinicie o serviço para escanear novamente.');
+        // Sessão deslogada não serve mais: sem apagar, o bot nunca pediria um QR novo
+        await limpar?.().catch((err) => console.error('Erro ao limpar sessão:', err.message));
         process.exit(0);
       }
     }
@@ -359,4 +381,4 @@ async function conectar() {
   });
 }
 
-conectar();
+iniciar();
