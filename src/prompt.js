@@ -43,8 +43,8 @@ REGRA DE APLICAÇÃO: calcule internamente e informe APENAS o valor final. Nunca
 
 | Serviço | Preço |
 |---|---|
-| Sofá de 1 ou 2 lugares | R$ 179,00 |
-| Sofá de 3 lugares ou mais | R$ 199,00 |
+| Sofá de 1 ou 2 lugares | R$ 199,00 |
+| Sofá de 3 lugares ou mais | R$ 230,00 |
 | Cadeira | R$ 30,00 cada |
 | Colchão Solteiro | R$ 100,00 |
 | Colchão Casal | R$ 159,00 |
